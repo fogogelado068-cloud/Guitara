@@ -1,0 +1,1584 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Guitar Legends: Neon Arcade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Rajdhani:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #07070d;
+            font-family: 'Rajdhani', sans-serif;
+            color: #fff;
+        }
+        .font-rock {
+            font-family: 'Black Ops One', cursive;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        /* Efeitos Neon */
+        .neon-title {
+            text-shadow: 0 0 10px #ff0055, 0 0 25px #ff0055, 0 0 50px #7000ff;
+        }
+        .neon-box {
+            box-shadow: 0 0 20px rgba(138, 43, 226, 0.35), inset 0 0 15px rgba(138, 43, 226, 0.2);
+            border: 1px solid rgba(168, 85, 247, 0.5);
+            backdrop-filter: blur(10px);
+        }
+        .song-card {
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .song-card:hover {
+            transform: translateY(-4px) scale(1.02);
+        }
+        .song-card.selected {
+            border-color: #00f3ff;
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.5), inset 0 0 15px rgba(0, 243, 255, 0.25);
+            background: rgba(15, 23, 42, 0.9);
+        }
+        .btn-arcade {
+            background: linear-gradient(135deg, #ff0055 0%, #7000ff 100%);
+            box-shadow: 0 6px 0 #3b0087, 0 0 25px rgba(255, 0, 85, 0.6);
+            transition: all 0.1s ease;
+        }
+        .btn-arcade:hover {
+            filter: brightness(1.15);
+            transform: translateY(-2px);
+        }
+        .btn-arcade:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #3b0087, 0 0 15px rgba(255, 0, 85, 0.6);
+        }
+        @keyframes pulseStar {
+            0%, 100% { box-shadow: 0 0 15px #00f3ff, inset 0 0 10px #00f3ff; transform: scale(1); }
+            50% { box-shadow: 0 0 30px #00f3ff, inset 0 0 20px #ffffff; transform: scale(1.04); }
+        }
+        .star-ready {
+            animation: pulseStar 0.8s infinite;
+        }
+        /* Scrollbar discreta */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); }
+        ::-webkit-scrollbar-thumb { background: #7000ff; border-radius: 3px; }
+    </style>
+</head>
+<body class="relative">
+
+    <!-- CANVAS PRINCIPAL DO JOGO -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD DURANTE O JOGO -->
+    <div id="hudLayer" class="hidden fixed inset-0 pointer-events-none flex flex-col justify-between p-2 sm:p-4 z-10">
+        <!-- Barra Superior: Progresso e Botões de Controle -->
+        <div class="w-full max-w-5xl mx-auto flex items-center justify-between gap-3">
+            <!-- Info da Música -->
+            <div class="flex items-center gap-2 bg-slate-950/80 border border-purple-500/40 px-3 py-1.5 rounded-xl backdrop-blur-md">
+                <div class="w-2.5 h-2.5 rounded-full bg-pink-500 animate-ping"></div>
+                <div>
+                    <div id="hudSongTitle" class="text-xs sm:text-sm font-bold text-white leading-tight">Riff de Garagem</div>
+                    <div id="hudSongDiff" class="text-[10px] sm:text-xs text-purple-300 uppercase tracking-wider">Fácil • 105 BPM</div>
+                </div>
+            </div>
+
+            <!-- Barra de Progresso -->
+            <div class="flex-1 max-w-md hidden sm:block">
+                <div class="w-full h-2.5 bg-slate-900/90 rounded-full overflow-hidden border border-slate-700">
+                    <div id="progressBar" class="h-full bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-400 w-0 transition-all duration-100"></div>
+                </div>
+            </div>
+
+            <!-- Controles Superiores -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button id="btnPause" class="px-3 py-1.5 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-slate-600 text-xs sm:text-sm font-bold tracking-wider flex items-center gap-1.5 shadow-lg active:scale-95 transition">
+                    <span>⏸</span> <span class="hidden sm:inline">PAUSA</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Painéis Laterais (Pontuação, Multiplicador, Star Power e Rock Meter) -->
+        <div class="w-full max-w-6xl mx-auto flex justify-between items-start mt-2 px-1">
+            <!-- Esquerda: Pontos, Combo e Star Power -->
+            <div class="flex flex-col gap-2 sm:gap-3">
+                <div class="bg-slate-950/80 border border-purple-500/40 px-3 sm:px-4 py-2 rounded-2xl backdrop-blur-md shadow-xl">
+                    <div class="text-[10px] sm:text-xs text-purple-300 uppercase tracking-widest font-bold">Pontuação</div>
+                    <div id="hudScore" class="text-2xl sm:text-4xl font-rock text-white tracking-wider">000000</div>
+                    <div class="flex items-center gap-3 mt-1">
+                        <div>
+                            <span class="text-[10px] text-slate-400 uppercase block">Combo</span>
+                            <span id="hudCombo" class="text-base sm:text-xl font-extrabold text-amber-400">0x</span>
+                        </div>
+                        <div class="h-6 w-px bg-slate-700"></div>
+                        <div>
+                            <span class="text-[10px] text-slate-400 uppercase block">Mult.</span>
+                            <span id="hudMult" class="text-base sm:text-xl font-extrabold text-cyan-400">1x</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Barra de Star Power / Overdrive -->
+                <div class="bg-slate-950/80 border border-cyan-500/40 px-3 py-2 rounded-2xl backdrop-blur-md">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-cyan-300">⚡ Star Power</span>
+                        <span id="starPowerPct" class="text-[10px] sm:text-xs font-bold text-cyan-200">0%</span>
+                    </div>
+                    <div class="w-28 sm:w-36 h-3 bg-slate-900 rounded-full overflow-hidden border border-cyan-800 p-0.5">
+                        <div id="starPowerBar" class="h-full bg-gradient-to-r from-blue-500 to-cyan-300 rounded-full transition-all duration-150" style="width: 0%"></div>
+                    </div>
+                    <button id="btnStarPower" class="pointer-events-auto mt-2 w-full py-1.5 px-2 rounded-xl bg-slate-800 border border-slate-600 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-slate-400 transition">
+                        [ESPAÇO] Ativar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Direita: Medidor de Rock (Rock Meter) -->
+            <div class="bg-slate-950/80 border border-purple-500/40 p-2.5 sm:p-3 rounded-2xl backdrop-blur-md flex flex-col items-center shadow-xl">
+                <span class="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-slate-300 mb-1.5">Rock Meter</span>
+                <div class="relative w-5 sm:w-6 h-32 sm:h-44 rounded-full overflow-hidden border-2 border-slate-700 flex flex-col">
+                    <div class="h-1/3 bg-emerald-500/80 w-full"></div>
+                    <div class="h-1/3 bg-amber-400/80 w-full"></div>
+                    <div class="h-1/3 bg-rose-600/80 w-full"></div>
+                    <!-- Ponteiro -->
+                    <div id="rockNeedle" class="absolute left-0 right-0 h-1.5 bg-white shadow-[0_0_8px_#fff] transition-all duration-150" style="bottom: 50%;"></div>
+                </div>
+                <span id="rockStatusText" class="text-[10px] font-bold text-amber-300 mt-1.5 uppercase">Mandando Bem</span>
+            </div>
+        </div>
+
+        <!-- Espaçador inferior para não cobrir os botões da pista -->
+        <div class="h-16 sm:h-12"></div>
+    </div>
+
+    <!-- TELA INICIAL (MENU PRINCIPAL) -->
+    <div id="startScreen" class="fixed inset-0 z-20 flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-md overflow-y-auto">
+        <div class="w-full max-w-4xl neon-box bg-slate-900/90 rounded-3xl p-5 sm:p-8 flex flex-col gap-6 my-auto">
+            <!-- Cabeçalho -->
+            <div class="text-center">
+                <div class="inline-block px-3 py-1 rounded-full bg-pink-500/20 border border-pink-500/40 text-pink-300 text-xs font-bold uppercase tracking-widest mb-2">
+                    Edição Web Audio Synth • 5 Pistas
+                </div>
+                <h1 class="font-rock text-4xl sm:text-6xl tracking-wider text-white neon-title">
+                    GUITAR LEGENDS
+                </h1>
+                <p class="text-purple-200 text-sm sm:text-base mt-1 font-medium">
+                    Sinta o riff, acerte o tempo e incendeie o palco neon!
+                </p>
+            </div>
+
+            <!-- Seleção de Música -->
+            <div>
+                <h2 class="text-sm sm:text-base font-bold uppercase tracking-widest text-cyan-300 mb-3 flex items-center gap-2">
+                    <span>🎸</span> Escolha sua Faixa & Dificuldade
+                </h2>
+                <div id="songList" class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+                    <!-- Cards gerados via JS -->
+                </div>
+            </div>
+
+            <!-- Instruções de Controle -->
+            <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-4">
+                <h3 class="text-xs font-bold uppercase tracking-widest text-slate-400 mb-2.5 text-center">Controles do Palco</h3>
+                <div class="flex flex-wrap justify-center gap-2 sm:gap-3 mb-3">
+                    <div class="flex items-center gap-1.5 bg-emerald-950/80 border border-emerald-500/60 px-2.5 py-1 rounded-lg">
+                        <span class="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                        <span class="text-xs font-bold text-emerald-200">Verde: <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-white">A</kbd> ou <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-white">1</kbd></span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-rose-950/80 border border-rose-500/60 px-2.5 py-1 rounded-lg">
+                        <span class="w-3 h-3 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]"></span>
+                        <span class="text-xs font-bold text-rose-200">Vermelho: <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-white">S</kbd> ou <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-white">2</kbd></span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-amber-950/80 border border-amber-400/60 px-2.5 py-1 rounded-lg">
+                        <span class="w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
+                        <span class="text-xs font-bold text-amber-200">Amarelo: <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-white">J</kbd> ou <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-white">3</kbd></span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/60 px-2.5 py-1 rounded-lg">
+                        <span class="w-3 h-3 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+                        <span class="text-xs font-bold text-sky-200">Azul: <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-white">K</kbd> ou <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-white">4</kbd></span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-orange-950/80 border border-orange-500/60 px-2.5 py-1 rounded-lg">
+                        <span class="w-3 h-3 rounded-full bg-orange-500 shadow-[0_0_8px_#f97316]"></span>
+                        <span class="text-xs font-bold text-orange-200">Laranja: <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-white">L</kbd> ou <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-white">5</kbd></span>
+                    </div>
+                </div>
+                <p class="text-center text-xs text-slate-300">
+                    ⚡ Pressione <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-cyan-300 font-bold">ESPAÇO</kbd> quando a barra estiver cheia para ativar o <strong>Star Power (2x Pontos)</strong>.<br>
+                    📱 No celular ou tablet, toque diretamente nos botões coloridos na base da pista!
+                </p>
+            </div>
+
+            <!-- Botão Iniciar -->
+            <button id="btnStartGame" class="btn-arcade w-full py-4 rounded-2xl font-rock text-xl sm:text-2xl tracking-widest text-white uppercase cursor-pointer">
+                🔥 SUBIR AO PALCO E TOCAR!
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE PAUSA -->
+    <div id="pauseModal" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div class="w-full max-w-sm neon-box bg-slate-900 rounded-3xl p-6 text-center flex flex-col gap-4">
+            <h2 class="font-rock text-3xl text-white tracking-wider">JOGO PAUSADO</h2>
+            <p class="text-slate-300 text-sm">Respire fundo e prepare os dedos para o próximo solo.</p>
+            <div class="flex flex-col gap-3 mt-2">
+                <button id="btnResume" class="btn-arcade py-3 rounded-xl font-bold text-lg tracking-wider uppercase">▶ Continuar Show</button>
+                <button id="btnRestartPause" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold text-sm uppercase tracking-wider transition">↻ Reiniciar Música</button>
+                <button id="btnQuitPause" class="py-3 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 border border-rose-700/60 text-rose-200 font-bold text-sm uppercase tracking-wider transition">✖ Trocar Música</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TELA DE RESULTADOS / FIM DE SHOW -->
+    <div id="resultScreen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md overflow-y-auto">
+        <div class="w-full max-w-lg neon-box bg-slate-900/95 rounded-3xl p-6 sm:p-8 text-center flex flex-col gap-5 my-auto">
+            <div>
+                <span id="resultSubtitle" class="text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                    Apresentação Concluída
+                </span>
+                <h2 id="resultTitle" class="font-rock text-3xl sm:text-5xl text-white mt-2 neon-title">SHOW ÉPICO!</h2>
+                <p id="resultSongInfo" class="text-slate-400 text-sm mt-1">Riff de Garagem • Fácil</p>
+            </div>
+
+            <!-- Rank Badge -->
+            <div class="flex items-center justify-center gap-6 bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+                <div>
+                    <span class="text-xs text-slate-400 uppercase tracking-wider block">Nota Final</span>
+                    <div id="resultRank" class="font-rock text-6xl sm:text-7xl text-amber-400 drop-shadow-[0_0_15px_rgba(251,191,36,0.7)]">S</div>
+                </div>
+                <div class="h-16 w-px bg-slate-800"></div>
+                <div class="text-left">
+                    <span class="text-xs text-slate-400 uppercase tracking-wider block">Pontuação Total</span>
+                    <div id="resultScore" class="font-rock text-2xl sm:text-3xl text-white">125.400</div>
+                    <span id="resultAccuracy" class="text-sm font-bold text-cyan-400">98.5% de Precisão</span>
+                </div>
+            </div>
+
+            <!-- Estatísticas Detalhadas -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                <div class="bg-slate-950/70 border border-emerald-500/30 p-2.5 rounded-xl">
+                    <span class="text-[11px] text-emerald-400 font-bold uppercase block">Perfeitas</span>
+                    <span id="statPerfect" class="text-xl font-extrabold text-white">0</span>
+                </div>
+                <div class="bg-slate-950/70 border border-sky-500/30 p-2.5 rounded-xl">
+                    <span class="text-[11px] text-sky-400 font-bold uppercase block">Boas</span>
+                    <span id="statGood" class="text-xl font-extrabold text-white">0</span>
+                </div>
+                <div class="bg-slate-950/70 border border-rose-500/30 p-2.5 rounded-xl">
+                    <span class="text-[11px] text-rose-400 font-bold uppercase block">Perdidas</span>
+                    <span id="statMiss" class="text-xl font-extrabold text-white">0</span>
+                </div>
+                <div class="bg-slate-950/70 border border-amber-500/30 p-2.5 rounded-xl">
+                    <span class="text-[11px] text-amber-400 font-bold uppercase block">Maior Combo</span>
+                    <span id="statMaxCombo" class="text-xl font-extrabold text-white">0x</span>
+                </div>
+            </div>
+
+            <!-- Botões de Ação -->
+            <div class="flex flex-col sm:flex-row gap-3 mt-1">
+                <button id="btnPlayAgain" class="btn-arcade flex-1 py-3.5 rounded-xl font-bold text-base uppercase tracking-wider cursor-pointer">
+                    ↻ Tocar Novamente
+                </button>
+                <button id="btnBackMenu" class="flex-1 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold text-base uppercase tracking-wider transition cursor-pointer">
+                    🎸 Escolher Música
+                </button>
+            </div>
+        </div>
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * GUITAR LEGENDS: NEON ARCADE
+ * Jogo de Ritmo Completo com Web Audio API Synth & Renderização 3D em Canvas
+ * ============================================================================
+ */
+
+// --- CONFIGURAÇÃO DAS 5 PISTAS ---
+const LANES = [
+    { index: 0, name: 'Verde',    keys: ['a', '1'], keyLabel: 'A / 1', color: '#10b981', glow: '#34d399', dark: '#064e3b' },
+    { index: 1, name: 'Vermelho', keys: ['s', '2'], keyLabel: 'S / 2', color: '#ef4444', glow: '#f87171', dark: '#7f1d1d' },
+    { index: 2, name: 'Amarelo',  keys: ['j', '3'], keyLabel: 'J / 3', color: '#f59e0b', glow: '#fbbf24', dark: '#78350f' },
+    { index: 3, name: 'Azul',     keys: ['k', '4'], keyLabel: 'K / 4', color: '#3b82f6', glow: '#60a5fa', dark: '#1e3a8a' },
+    { index: 4, name: 'Laranja',  keys: ['l', '5'], keyLabel: 'L / 5', color: '#f97316', glow: '#fb923c', dark: '#7c2d12' }
+];
+
+// --- FREQUÊNCIAS MUSICAIS (Hz) ---
+const NOTES_FREQ = {
+    'E2': 82.41,  'F2': 87.31,  'F#2': 92.50, 'G2': 98.00,  'G#2': 103.83, 'A2': 110.00, 'Bb2': 116.54, 'B2': 123.47,
+    'C3': 130.81, 'C#3': 138.59,'D3': 146.83, 'D#3': 155.56,'E3': 164.81,  'F3': 174.61, 'F#3': 185.00, 'G3': 196.00,
+    'G#3': 207.65,'A3': 220.00, 'Bb3': 233.08,'B3': 246.94, 'C4': 261.63,  'C#4': 277.18,'D4': 293.66,  'D#4': 311.13,
+    'E4': 329.63, 'F4': 349.23, 'F#4': 369.99,'G4': 392.00, 'G#4': 415.30, 'A4': 440.00, 'Bb4': 466.16, 'B4': 493.88,
+    'C5': 523.25, 'D5': 587.33, 'E5': 659.25, 'F#5': 739.99,'G5': 783.99,  'A5': 880.00
+};
+
+// --- DEFINIÇÃO DAS 3 MÚSICAS JOGÁVEIS ---
+// Cada música gera seu próprio arranjo proceduralmente estruturado com riffs reais!
+const SONGS = [
+    {
+        id: 'garagem',
+        title: 'Riff de Garagem',
+        difficulty: 'Fácil',
+        diffColor: 'text-emerald-400 border-emerald-500/40 bg-emerald-950/40',
+        bpm: 105,
+        durationBars: 16,
+        travelTime: 2.1, // Segundos que a nota leva do topo até a linha de acerto
+        description: 'Rock clássico cadenciado. Ideal para aquecer os dedos e pegar o ritmo da batida.',
+        generator: (bpm) => {
+            const beat = 60 / bpm;
+            const halfBeat = beat / 2;
+            const chart = [];
+            const backing = [];
+            // Riff clássico em E menor / G / A
+            const riffPattern = [
+                { step: 0,   lanes: [0], note: 'E3', bass: 'E2', drum: 'kick' },
+                { step: 1,   lanes: [],  note: null, bass: null, drum: 'hat' },
+                { step: 2,   lanes: [1], note: 'G3', bass: 'E2', drum: 'snare' },
+                { step: 3,   lanes: [],  note: null, bass: null, drum: 'hat' },
+                { step: 4,   lanes: [2], note: 'A3', bass: 'G2', drum: 'kick' },
+                { step: 5,   lanes: [],  note: null, bass: null, drum: 'hat' },
+                { step: 6,   lanes: [1], note: 'G3', bass: 'A2', drum: 'snare' },
+                { step: 7,   lanes: [0], note: 'E3', bass: null, drum: 'hat' }
+            ];
+            const chorusPattern = [
+                { step: 0,   lanes: [2], note: 'B3', bass: 'B2', drum: 'kick' },
+                { step: 1,   lanes: [],  note: null, bass: null, drum: 'hat' },
+                { step: 2,   lanes: [3], note: 'D4', bass: 'B2', drum: 'snare' },
+                { step: 3,   lanes: [],  note: null, bass: null, drum: 'hat' },
+                { step: 4,   lanes: [2], note: 'B3', bass: 'A2', drum: 'kick' },
+                { step: 5,   lanes: [1], note: 'A3', bass: null, drum: 'hat' },
+                { step: 6,   lanes: [0], note: 'G3', bass: 'G2', drum: 'snare' },
+                { step: 7,   lanes: [],  note: null, bass: null, drum: 'hat' }
+            ];
+
+            for (let bar = 0; bar < 16; bar++) {
+                const pattern = (bar >= 8 && bar < 12) ? chorusPattern : riffPattern;
+                const isStarPhrase = (bar === 3 || bar === 7 || bar === 11);
+                pattern.forEach(p => {
+                    const time = 2.0 + (bar * 8 + p.step) * halfBeat;
+                    backing.push({ time, bass: p.bass, drum: p.drum, dur: halfBeat * 0.9 });
+                    if (p.lanes.length > 0) {
+                        p.lanes.forEach(lane => {
+                            chart.push({
+                                time,
+                                lane,
+                                freq: NOTES_FREQ[p.note],
+                                dur: halfBeat * 1.4,
+                                star: isStarPhrase,
+                                hit: false,
+                                missed: false
+                            });
+                        });
+                    }
+                });
+            }
+            return { chart, backing, totalDuration: 2.0 + 16 * 8 * halfBeat + 2.0 };
+        }
+    },
+    {
+        id: 'fogo',
+        title: 'Fogo na Palheta',
+        difficulty: 'Médio',
+        diffColor: 'text-amber-400 border-amber-500/40 bg-amber-950/40',
+        bpm: 130,
+        durationBars: 20,
+        travelTime: 1.75,
+        description: 'Hard Rock energético com viradas rápidas, escalas ascendentes e uso das 5 pistas.',
+        generator: (bpm) => {
+            const beat = 60 / bpm;
+            const sixteenth = beat / 4;
+            const chart = [];
+            const backing = [];
+
+            const verse = [
+                { s: 0,  lanes: [0], note: 'A3', bass: 'A2', drum: 'kick' },
+                { s: 2,  lanes: [0], note: 'A3', bass: null, drum: 'hat' },
+                { s: 3,  lanes: [1], note: 'C4', bass: 'A2', drum: null },
+                { s: 4,  lanes: [2], note: 'D4', bass: 'C3', drum: 'snare' },
+                { s: 6,  lanes: [1], note: 'C4', bass: null, drum: 'hat' },
+                { s: 8,  lanes: [3], note: 'E4', bass: 'D3', drum: 'kick' },
+                { s: 10, lanes: [2], note: 'D4', bass: null, drum: 'hat' },
+                { s: 12, lanes: [1], note: 'C4', bass: 'E3', drum: 'snare' },
+                { s: 14, lanes: [0], note: 'A3', bass: null, drum: 'hat' }
+            ];
+
+            const solo = [
+                { s: 0,  lanes: [1], note: 'C4', bass: 'F2', drum: 'kick' },
+                { s: 2,  lanes: [2], note: 'D4', bass: null, drum: 'hat' },
+                { s: 4,  lanes: [3], note: 'E4', bass: 'G2', drum: 'snare' },
+                { s: 6,  lanes: [4], note: 'G4', bass: null, drum: 'hat' },
+                { s: 8,  lanes: [3], note: 'E4', bass: 'A2', drum: 'kick' },
+                { s: 10, lanes: [4], note: 'A4', bass: null, drum: 'hat' },
+                { s: 12, lanes: [2], note: 'D4', bass: 'G2', drum: 'snare' },
+                { s: 14, lanes: [1], note: 'C4', bass: null, drum: 'hat' }
+            ];
+
+            for (let bar = 0; bar < 20; bar++) {
+                const pattern = (bar >= 8 && bar < 16) ? solo : verse;
+                const isStarPhrase = (bar === 3 || bar === 7 || bar === 11 || bar === 15);
+                for (let s = 0; s < 16; s += 2) {
+                    const time = 2.0 + (bar * 16 + s) * sixteenth;
+                    const found = pattern.find(item => item.s === s);
+                    backing.push({
+                        time,
+                        bass: found ? found.bass : null,
+                        drum: (s % 8 === 0) ? 'kick' : (s % 8 === 4 ? 'snare' : 'hat'),
+                        dur: sixteenth * 1.8
+                    });
+                    if (found && found.lanes.length > 0) {
+                        found.lanes.forEach(lane => {
+                            chart.push({
+                                time,
+                                lane,
+                                freq: NOTES_FREQ[found.note],
+                                dur: sixteenth * 1.9,
+                                star: isStarPhrase,
+                                hit: false,
+                                missed: false
+                            });
+                        });
+                    }
+                }
+            }
+            return { chart, backing, totalDuration: 2.0 + 20 * 16 * sixteenth + 2.0 };
+        }
+    },
+    {
+        id: 'inferno',
+        title: 'Solo do Inferno',
+        difficulty: 'Difícil',
+        diffColor: 'text-rose-400 border-rose-500/40 bg-rose-950/40',
+        bpm: 158,
+        durationBars: 24,
+        travelTime: 1.45,
+        description: 'Heavy Metal frenético com galopes, notas duplas (power chords) e solo veloz!',
+        generator: (bpm) => {
+            const beat = 60 / bpm;
+            const sixteenth = beat / 4;
+            const chart = [];
+            const backing = [];
+
+            const metalRiff = [
+                { s: 0,  lanes: [0, 2], note: 'E3', note2: 'B3', bass: 'E2', drum: 'kick' },
+                { s: 2,  lanes: [0],    note: 'E3', bass: 'E2', drum: 'hat' },
+                { s: 4,  lanes: [1, 3], note: 'G3', note2: 'D4', bass: 'G2', drum: 'snare' },
+                { s: 6,  lanes: [0],    note: 'E3', bass: 'E2', drum: 'hat' },
+                { s: 8,  lanes: [2, 4], note: 'A3', note2: 'E4', bass: 'A2', drum: 'kick' },
+                { s: 10, lanes: [1],    note: 'G3', bass: 'G2', drum: 'hat' },
+                { s: 12, lanes: [3],    note: 'Bb3', bass: 'Bb2', drum: 'snare' },
+                { s: 14, lanes: [2],    note: 'A3', bass: 'A2', drum: 'kick' }
+            ];
+
+            const shredSolo = [
+                { s: 0,  lanes: [0], note: 'E4', bass: 'E2', drum: 'kick' },
+                { s: 2,  lanes: [1], note: 'G4', bass: null, drum: 'hat' },
+                { s: 4,  lanes: [2], note: 'A4', bass: 'G2', drum: 'snare' },
+                { s: 6,  lanes: [3], note: 'B4', bass: null, drum: 'hat' },
+                { s: 8,  lanes: [4], note: 'D5', bass: 'A2', drum: 'kick' },
+                { s: 10, lanes: [3], note: 'B4', bass: null, drum: 'hat' },
+                { s: 12, lanes: [2], note: 'A4', bass: 'B2', drum: 'snare' },
+                { s: 14, lanes: [4], note: 'E5', bass: null, drum: 'kick' }
+            ];
+
+            for (let bar = 0; bar < 24; bar++) {
+                const pattern = (bar >= 8 && bar < 16) ? shredSolo : metalRiff;
+                const isStarPhrase = (bar === 3 || bar === 7 || bar === 11 || bar === 15 || bar === 19);
+                for (let s = 0; s < 16; s += 2) {
+                    const time = 2.0 + (bar * 16 + s) * sixteenth;
+                    const found = pattern.find(item => item.s === s);
+                    backing.push({
+                        time,
+                        bass: found ? found.bass : null,
+                        drum: (s % 4 === 0) ? (s % 8 === 0 ? 'kick' : 'snare') : 'hat',
+                        dur: sixteenth * 1.6
+                    });
+                    if (found) {
+                        found.lanes.forEach((lane, idx) => {
+                            const freq = idx === 1 && found.note2 ? NOTES_FREQ[found.note2] : NOTES_FREQ[found.note];
+                            chart.push({
+                                time,
+                                lane,
+                                freq,
+                                dur: sixteenth * 1.7,
+                                star: isStarPhrase,
+                                hit: false,
+                                missed: false
+                            });
+                        });
+                    }
+                }
+            }
+            return { chart, backing, totalDuration: 2.0 + 24 * 16 * sixteenth + 2.0 };
+        }
+    }
+];
+
+// --- MOTOR DE ÁUDIO SINTETIZADO (WEB AUDIO API) ---
+class RockAudioEngine {
+    constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.guitarGain = null;
+        this.distortion = null;
+        this.isMutedGuitar = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = 0.65;
+            this.masterGain.connect(this.ctx.destination);
+
+            // Canal da Guitarra com Distorção
+            this.guitarGain = this.ctx.createGain();
+            this.guitarGain.gain.value = 0.55;
+
+            this.distortion = this.ctx.createWaveShaper();
+            this.distortion.curve = this.makeDistortionCurve(45);
+            this.distortion.oversample = '4x';
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 3200;
+
+            this.guitarGain.connect(this.distortion);
+            this.distortion.connect(filter);
+            filter.connect(this.masterGain);
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    makeDistortionCurve(amount) {
+        const k = typeof amount === 'number' ? amount : 50;
+        const n_samples = 44100;
+        const curve = new Float32Array(n_samples);
+        const deg = Math.PI / 180;
+        for (let i = 0; i < n_samples; ++i) {
+            const x = i * 2 / n_samples - 1;
+            curve[i] = (3 + k) * x * 20 * deg / (Math.PI + k * Math.abs(x));
+        }
+        return curve;
+    }
+
+    // Toca nota de guitarra elétrica sintetizada
+    playGuitarNote(freq, duration = 0.25, starPower = false) {
+        if (!this.ctx || !freq) return;
+        const now = this.ctx.currentTime;
+
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const noteGain = this.ctx.createGain();
+
+        osc1.type = 'sawtooth';
+        osc2.type = 'square';
+        osc1.frequency.setValueAtTime(freq, now);
+        osc2.frequency.setValueAtTime(freq * (starPower ? 2.002 : 1.003), now); // Oitava brilhante no Star Power
+
+        noteGain.gain.setValueAtTime(0.001, now);
+        noteGain.gain.linearRampToValueAtTime(0.45, now + 0.015);
+        noteGain.gain.exponentialRampToValueAtTime(0.001, now + duration + 0.12);
+
+        osc1.connect(noteGain);
+        osc2.connect(noteGain);
+        noteGain.connect(this.guitarGain);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + duration + 0.15);
+        osc2.stop(now + duration + 0.15);
+    }
+
+    // Som de corda abafada / erro
+    playMissSound() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(115, now);
+        osc.frequency.exponentialRampToValueAtTime(52, now + 0.16);
+
+        gain.gain.setValueAtTime(0.35, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+
+        osc.start(now);
+        osc.stop(now + 0.18);
+    }
+
+    // Som de ativação do Star Power
+    playStarPowerActivate() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const freqs = [329.63, 440, 659.25, 880];
+        freqs.forEach((f, i) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now + i * 0.04);
+            g.gain.setValueAtTime(0.25, now + i * 0.04);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.04 + 0.4);
+            osc.connect(g);
+            g.connect(this.masterGain);
+            osc.start(now + i * 0.04);
+            osc.stop(now + i * 0.04 + 0.42);
+        });
+    }
+
+    // Base instrumental (Baixo + Bateria)
+    playBackingEvent(ev) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        // Baixo Elétrico
+        if (ev.bass && NOTES_FREQ[ev.bass]) {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const filter = this.ctx.createBiquadFilter();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(NOTES_FREQ[ev.bass], now);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(420, now);
+
+            gain.gain.setValueAtTime(0.45, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + (ev.dur || 0.25));
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.masterGain);
+
+            osc.start(now);
+            osc.stop(now + (ev.dur || 0.25) + 0.02);
+        }
+
+        // Bateria Sintetizada
+        if (ev.drum === 'kick') {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(140, now);
+            osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+            gain.gain.setValueAtTime(0.65, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.17);
+        } else if (ev.drum === 'snare') {
+            // Ruído branco para caixa
+            const bufferSize = this.ctx.sampleRate * 0.12;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.value = 800;
+
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.32, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.masterGain);
+            noise.start(now);
+        } else if (ev.drum === 'hat') {
+            const bufferSize = this.ctx.sampleRate * 0.04;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.value = 5000;
+
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.masterGain);
+            noise.start(now);
+        }
+    }
+}
+
+// --- ESTADO GLOBAL DO JOGO ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const audio = new RockAudioEngine();
+
+let selectedSongIndex = 0;
+let gameState = 'MENU'; // MENU, PLAYING, PAUSED, ENDED
+let currentSong = null;
+let songData = null;
+
+// Controle de Tempo
+let startTime = 0;
+let pauseStartTime = 0;
+let totalPausedTime = 0;
+let songTime = 0;
+let backingIndex = 0;
+
+// Estatísticas & Gameplay
+let score = 0;
+let combo = 0;
+let maxCombo = 0;
+let multiplier = 1;
+let rockMeter = 50; // 0 a 100 (0 = Fim de show)
+let starPower = 0;  // 0 a 100
+let isStarPowerActive = false;
+let starPowerDrainRate = 11; // % por segundo
+
+let stats = { perfect: 0, good: 0, miss: 0 };
+
+// Estados Visuais e Interativos
+const pressedLanes = [false, false, false, false, false];
+const laneFlash = [0, 0, 0, 0, 0];
+let particles = [];
+let floatingTexts = [];
+let beatPulse = 0;
+let screenShake = 0;
+
+// --- INICIALIZAÇÃO DA UI DE SELEÇÃO DE MÚSICAS ---
+function renderSongSelection() {
+    const container = document.getElementById('songList');
+    container.innerHTML = '';
+    SONGS.forEach((song, idx) => {
+        const isSelected = idx === selectedSongIndex;
+        const card = document.createElement('div');
+        card.className = `song-card cursor-pointer rounded-2xl p-4 bg-slate-950/75 border-2 ${isSelected ? 'selected' : 'border-slate-800 hover:border-purple-500/60'} flex flex-col justify-between gap-2`;
+        card.innerHTML = `
+            <div>
+                <div class="flex justify-between items-center mb-1.5">
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${song.diffColor}">
+                        ${song.difficulty}
+                    </span>
+                    <span class="text-xs font-bold text-slate-400">${song.bpm} BPM</span>
+                </div>
+                <h3 class="text-lg font-extrabold text-white">${song.title}</h3>
+                <p class="text-xs text-slate-400 mt-1 leading-relaxed">${song.description}</p>
+            </div>
+            <div class="text-[11px] font-bold text-cyan-400 mt-1">
+                ${isSelected ? '✔ Faixa Selecionada' : 'Clique para selecionar'}
+            </div>
+        `;
+        card.addEventListener('click', () => {
+            selectedSongIndex = idx;
+            renderSongSelection();
+        });
+        container.appendChild(card);
+    });
+}
+
+// --- REDIMENSIONAMENTO RESPONSIVO DO CANVAS ---
+function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeCanvas);
+
+// --- GEOMETRIA DA ESTEIRA EM PERSPECTIVA 3D ---
+function getFretboardMetrics() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+
+    const topY = h * 0.16;
+    const bottomY = h * 0.86; // Linha de acerto (Receptores)
+    const neckEndY = h * 0.98;
+
+    // Largura adaptável para celular e desktop
+    const maxBottomW = Math.min(w * 0.90, 560);
+    const bottomWidth = Math.max(290, maxBottomW);
+    const topWidth = bottomWidth * 0.34;
+
+    const centerX = w / 2;
+
+    return {
+        w, h, centerX,
+        topY, bottomY, neckEndY,
+        topWidth, bottomWidth,
+        topLeft: centerX - topWidth / 2,
+        topRight: centerX + topWidth / 2,
+        bottomLeft: centerX - bottomWidth / 2,
+        bottomRight: centerX + bottomWidth / 2
+    };
+}
+
+// Projeta progresso t (0 = topo distante, 1 = linha de acerto, >1 = passou da linha)
+function projectNote(laneIndex, progress, m) {
+    // Curva de perspectiva suave para dar sensação real de profundidade
+    const p = Math.max(0, progress);
+    const persp = Math.pow(p, 1.38);
+
+    const y = m.topY + (m.bottomY - m.topY) * persp;
+    const currentWidth = m.topWidth + (m.bottomWidth - m.topWidth) * persp;
+    const leftEdge = m.centerX - currentWidth / 2;
+    const laneWidth = currentWidth / 5;
+    const x = leftEdge + laneWidth * (laneIndex + 0.5);
+    const scale = 0.36 + 0.64 * persp;
+
+    return { x, y, scale, laneWidth };
+}
+
+// --- CONTROLE DE PARTÍCULAS E TEXTOS FLUTUANTES ---
+function spawnHitParticles(x, y, color, count = 18) {
+    for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 2.5 + Math.random() * 6.5;
+        particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 2.5,
+            size: 3 + Math.random() * 4.5,
+            color: isStarPowerActive ? '#00f3ff' : color,
+            alpha: 1,
+            decay: 0.028 + Math.random() * 0.02
+        });
+    }
+}
+
+function spawnFloatingText(text, x, y, color) {
+    floatingTexts.push({
+        text, x, y,
+        vy: -1.8,
+        alpha: 1,
+        scale: 1.25,
+        color
+    });
+}
+
+// --- LÓGICA DE INÍCIO, PAUSA E FIM DE JOGO ---
+function startGame() {
+    audio.init();
+    currentSong = SONGS[selectedSongIndex];
+    songData = currentSong.generator(currentSong.bpm);
+
+    score = 0;
+    combo = 0;
+    maxCombo = 0;
+    multiplier = 1;
+    rockMeter = 55;
+    starPower = 0;
+    isStarPowerActive = false;
+    stats = { perfect: 0, good: 0, miss: 0 };
+
+    backingIndex = 0;
+    totalPausedTime = 0;
+    particles = [];
+    floatingTexts = [];
+    beatPulse = 0;
+    screenShake = 0;
+
+    document.getElementById('hudSongTitle').textContent = currentSong.title;
+    document.getElementById('hudSongDiff').textContent = `${currentSong.difficulty} • ${currentSong.bpm} BPM`;
+
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('resultScreen').classList.add('hidden');
+    document.getElementById('pauseModal').classList.add('hidden');
+    document.getElementById('hudLayer').classList.remove('hidden');
+
+    startTime = performance.now();
+    gameState = 'PLAYING';
+    updateHUD();
+}
+
+function togglePause() {
+    if (gameState === 'PLAYING') {
+        gameState = 'PAUSED';
+        pauseStartTime = performance.now();
+        document.getElementById('pauseModal').classList.remove('hidden');
+    } else if (gameState === 'PAUSED') {
+        totalPausedTime += performance.now() - pauseStartTime;
+        gameState = 'PLAYING';
+        document.getElementById('pauseModal').classList.add('hidden');
+    }
+}
+
+function endGame(failed = false) {
+    gameState = 'ENDED';
+    document.getElementById('hudLayer').classList.add('hidden');
+    document.getElementById('pauseModal').classList.add('hidden');
+    document.getElementById('resultScreen').classList.remove('hidden');
+
+    const totalNotes = songData.chart.length;
+    const hitNotes = stats.perfect + stats.good;
+    const accuracy = totalNotes > 0 ? Math.round((hitNotes / totalNotes) * 1000) / 10 : 0;
+
+    let rank = 'D';
+    let rankColor = 'text-rose-500';
+    if (!failed) {
+        if (accuracy >= 96 && stats.miss === 0) { rank = 'S'; rankColor = 'text-amber-400'; }
+        else if (accuracy >= 90) { rank = 'A'; rankColor = 'text-emerald-400'; }
+        else if (accuracy >= 78) { rank = 'B'; rankColor = 'text-cyan-400'; }
+        else if (accuracy >= 60) { rank = 'C'; rankColor = 'text-purple-400'; }
+    }
+
+    document.getElementById('resultSubtitle').textContent = failed ? 'O Público Vaiou!' : 'Apresentação Concluída';
+    document.getElementById('resultTitle').textContent = failed ? 'FIM DE SHOW!' : (rank === 'S' ? 'LENDA DO ROCK!' : 'SHOW ÉPICO!');
+    document.getElementById('resultSongInfo').textContent = `${currentSong.title} • ${currentSong.difficulty}`;
+
+    const rankEl = document.getElementById('resultRank');
+    rankEl.textContent = failed ? 'F' : rank;
+    rankEl.className = `font-rock text-6xl sm:text-7xl ${rankColor} drop-shadow-[0_0_15px_rgba(255,255,255,0.4)]`;
+
+    document.getElementById('resultScore').textContent = score.toLocaleString('pt-BR');
+    document.getElementById('resultAccuracy').textContent = `${accuracy}% de Precisão`;
+
+    document.getElementById('statPerfect').textContent = stats.perfect;
+    document.getElementById('statGood').textContent = stats.good;
+    document.getElementById('statMiss').textContent = stats.miss;
+    document.getElementById('statMaxCombo').textContent = `${maxCombo}x`;
+}
+
+// --- ATIVAÇÃO DO STAR POWER ---
+function activateStarPower() {
+    if (gameState !== 'PLAYING') return;
+    if (starPower >= 50 && !isStarPowerActive) {
+        isStarPowerActive = true;
+        audio.playStarPowerActivate();
+        beatPulse = 1.0;
+        screenShake = 8;
+        const m = getFretboardMetrics();
+        spawnFloatingText('⚡ STAR POWER ATIVADO! 2X ⚡', m.centerX, m.bottomY - 120, '#00f3ff');
+        updateHUD();
+    }
+}
+
+// --- DETECÇÃO DE ACERTO / ERRO AO PRESSIONAR PISTA ---
+function triggerLaneHit(laneIndex) {
+    if (gameState !== 'PLAYING') return;
+    pressedLanes[laneIndex] = true;
+    laneFlash[laneIndex] = 1.0;
+
+    const m = getFretboardMetrics();
+    const receptorPos = projectNote(laneIndex, 1.0, m);
+
+    // Janelas de tempo (segundos)
+    const PERFECT_WINDOW = 0.085;
+    const GOOD_WINDOW = 0.165;
+
+    // Procura a nota mais próxima ainda não acertada nessa pista
+    let bestNote = null;
+    let bestDiff = Infinity;
+
+    for (let i = 0; i < songData.chart.length; i++) {
+        const note = songData.chart[i];
+        if (!note.hit && !note.missed && note.lane === laneIndex) {
+            const diff = Math.abs(note.time - songTime);
+            if (diff <= GOOD_WINDOW && diff < bestDiff) {
+                bestDiff = diff;
+                bestNote = note;
+            }
+        }
+    }
+
+    if (bestNote) {
+        bestNote.hit = true;
+        const isPerfect = bestDiff <= PERFECT_WINDOW;
+
+        // Toca a guitarra sintetizada
+        audio.playGuitarNote(bestNote.freq, bestNote.dur, isStarPowerActive);
+
+        // Atualiza combo e multiplicador
+        combo++;
+        if (combo > maxCombo) maxCombo = combo;
+        const baseMult = Math.min(4, 1 + Math.floor(combo / 10));
+        multiplier = isStarPowerActive ? baseMult * 2 : baseMult;
+
+        // Pontos
+        const basePoints = isPerfect ? 100 : 50;
+        score += basePoints * multiplier;
+
+        // Rock Meter
+        rockMeter = Math.min(100, rockMeter + (isPerfect ? 2.5 : 1.5));
+
+        // Star Power
+        if (bestNote.star && !isStarPowerActive) {
+            starPower = Math.min(100, starPower + 18);
+        } else if (!isStarPowerActive) {
+            starPower = Math.min(100, starPower + 1.5);
+        }
+
+        if (isPerfect) {
+            stats.perfect++;
+            spawnFloatingText('PERFEITO!', receptorPos.x, receptorPos.y - 45, isStarPowerActive ? '#00f3ff' : '#34d399');
+            spawnHitParticles(receptorPos.x, receptorPos.y, LANES[laneIndex].glow, 22);
+        } else {
+            stats.good++;
+            spawnFloatingText('BOM!', receptorPos.x, receptorPos.y - 45, '#fbbf24');
+            spawnHitParticles(receptorPos.x, receptorPos.y, LANES[laneIndex].color, 12);
+        }
+
+        beatPulse = Math.max(beatPulse, isPerfect ? 0.65 : 0.35);
+    } else {
+        // Apertou sem nota na janela -> Penalidade leve
+        handleMiss(laneIndex, receptorPos.x, receptorPos.y - 35, 'FORA DE TEMPO!');
+    }
+
+    updateHUD();
+}
+
+function handleMiss(laneIndex, x, y, label = 'ERROU!') {
+    audio.playMissSound();
+    combo = 0;
+    multiplier = isStarPowerActive ? 2 : 1;
+    rockMeter = Math.max(0, rockMeter - 5.5);
+    stats.miss++;
+    screenShake = 6;
+    spawnFloatingText(label, x, y, '#f43f5e');
+
+    if (rockMeter <= 0) {
+        endGame(true);
+    }
+}
+
+// --- ATUALIZAÇÃO DO HUD HTML ---
+function updateHUD() {
+    document.getElementById('hudScore').textContent = String(score).padStart(6, '0');
+    document.getElementById('hudCombo').textContent = `${combo}x`;
+
+    const multEl = document.getElementById('hudMult');
+    multEl.textContent = `${multiplier}x`;
+    multEl.className = isStarPowerActive
+        ? 'text-base sm:text-xl font-extrabold text-cyan-300 drop-shadow-[0_0_8px_#00f3ff]'
+        : 'text-base sm:text-xl font-extrabold text-amber-400';
+
+    // Star Power
+    const spPct = Math.floor(starPower);
+    document.getElementById('starPowerPct').textContent = `${spPct}%`;
+    document.getElementById('starPowerBar').style.width = `${spPct}%`;
+
+    const btnSp = document.getElementById('btnStarPower');
+    if (isStarPowerActive) {
+        btnSp.textContent = '⚡ OVERDRIVE ATIVO!';
+        btnSp.className = 'pointer-events-auto mt-2 w-full py-1.5 px-2 rounded-xl bg-cyan-500 border border-white text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-slate-950 star-ready cursor-pointer';
+    } else if (starPower >= 50) {
+        btnSp.textContent = '⚡ [ESPAÇO] PRONTO!';
+        btnSp.className = 'pointer-events-auto mt-2 w-full py-1.5 px-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 border border-cyan-300 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-white star-ready cursor-pointer';
+    } else {
+        btnSp.textContent = '[ESPAÇO] Carregando...';
+        btnSp.className = 'pointer-events-auto mt-2 w-full py-1.5 px-2 rounded-xl bg-slate-800 border border-slate-700 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-slate-400';
+    }
+
+    // Rock Meter
+    document.getElementById('rockNeedle').style.bottom = `${Math.max(2, Math.min(96, rockMeter))}%`;
+    const statusEl = document.getElementById('rockStatusText');
+    if (rockMeter >= 68) {
+        statusEl.textContent = '🔥 Incendiando!';
+        statusEl.className = 'text-[10px] font-bold text-emerald-400 mt-1.5 uppercase';
+    } else if (rockMeter >= 34) {
+        statusEl.textContent = '🎸 Mandando Bem';
+        statusEl.className = 'text-[10px] font-bold text-amber-300 mt-1.5 uppercase';
+    } else {
+        statusEl.textContent = '⚠️ Perigo!';
+        statusEl.className = 'text-[10px] font-bold text-rose-500 mt-1.5 uppercase animate-pulse';
+    }
+}
+
+// --- EVENTOS DE TECLADO ---
+window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    const key = e.key.toLowerCase();
+
+    if (key === 'escape' || key === 'p') {
+        if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+            togglePause();
+        }
+        return;
+    }
+
+    if (e.code === 'Space') {
+        if (gameState === 'PLAYING') {
+            e.preventDefault();
+            activateStarPower();
+        }
+        return;
+    }
+
+    LANES.forEach(lane => {
+        if (lane.keys.includes(key)) {
+            triggerLaneHit(lane.index);
+        }
+    });
+});
+
+window.addEventListener('keyup', (e) => {
+    const key = e.key.toLowerCase();
+    LANES.forEach(lane => {
+        if (lane.keys.includes(key)) {
+            pressedLanes[lane.index] = false;
+        }
+    });
+});
+
+// --- EVENTOS DE TOQUE / CLIQUE DIRETO NA TELA (MOBILE & DESKTOP) ---
+function handlePointerDown(clientX, clientY) {
+    if (gameState !== 'PLAYING') return;
+    const m = getFretboardMetrics();
+
+    // Verifica se o toque foi na região inferior da esteira (botões de pista)
+    if (clientY >= m.bottomY - 90 && clientY <= m.h) {
+        const laneW = m.bottomWidth / 5;
+        const relX = clientX - m.bottomLeft;
+        const laneIndex = Math.floor(relX / laneW);
+        if (laneIndex >= 0 && laneIndex < 5) {
+            triggerLaneHit(laneIndex);
+            setTimeout(() => { pressedLanes[laneIndex] = false; }, 130);
+        }
+    }
+}
+
+canvas.addEventListener('touchstart', (e) => {
+    if (gameState === 'PLAYING') e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        handlePointerDown(t.clientX, t.clientY);
+    }
+}, { passive: false });
+
+canvas.addEventListener('mousedown', (e) => {
+    handlePointerDown(e.clientX, e.clientY);
+});
+
+// --- BOTÕES DA INTERFACE ---
+document.getElementById('btnStartGame').addEventListener('click', startGame);
+document.getElementById('btnPause').addEventListener('click', togglePause);
+document.getElementById('btnResume').addEventListener('click', togglePause);
+document.getElementById('btnRestartPause').addEventListener('click', startGame);
+document.getElementById('btnPlayAgain').addEventListener('click', startGame);
+document.getElementById('btnStarPower').addEventListener('click', activateStarPower);
+
+function goToMenu() {
+    gameState = 'MENU';
+    document.getElementById('hudLayer').classList.add('hidden');
+    document.getElementById('pauseModal').classList.add('hidden');
+    document.getElementById('resultScreen').classList.add('hidden');
+    document.getElementById('startScreen').classList.remove('hidden');
+}
+document.getElementById('btnQuitPause').addEventListener('click', goToMenu);
+document.getElementById('btnBackMenu').addEventListener('click', goToMenu);
+
+// --- LOOP PRINCIPAL DE ATUALIZAÇÃO E RENDERIZAÇÃO ---
+let lastFrameTime = performance.now();
+
+function gameLoop(now) {
+    const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+    lastFrameTime = now;
+
+    update(dt, now);
+    render();
+
+    requestAnimationFrame(gameLoop);
+}
+
+function update(dt, now) {
+    // Decaimento de efeitos visuais
+    beatPulse = Math.max(0, beatPulse - dt * 2.4);
+    screenShake = Math.max(0, screenShake - dt * 28);
+    for (let i = 0; i < 5; i++) {
+        laneFlash[i] = Math.max(0, laneFlash[i] - dt * 4.5);
+    }
+
+    // Atualiza partículas
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.18; // Gravidade leve
+        p.alpha -= p.decay;
+        if (p.alpha <= 0) particles.splice(i, 1);
+    }
+
+    // Atualiza textos flutuantes
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy;
+        ft.alpha -= dt * 1.4;
+        if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+    }
+
+    if (gameState !== 'PLAYING') return;
+
+    songTime = (now - startTime - totalPausedTime) / 1000;
+
+    // Atualiza barra de progresso
+    const progressPct = Math.min(100, (songTime / songData.totalDuration) * 100);
+    document.getElementById('progressBar').style.width = `${progressPct}%`;
+
+    // Dreno do Star Power ativo
+    if (isStarPowerActive) {
+        starPower -= starPowerDrainRate * dt;
+        if (starPower <= 0) {
+            starPower = 0;
+            isStarPowerActive = false;
+            multiplier = Math.min(4, 1 + Math.floor(combo / 10));
+        }
+        updateHUD();
+    }
+
+    // Dispara eventos da base instrumental (Baixo + Bateria)
+    while (backingIndex < songData.backing.length && songData.backing[backingIndex].time <= songTime) {
+        const ev = songData.backing[backingIndex];
+        audio.playBackingEvent(ev);
+        if (ev.drum === 'kick') {
+            beatPulse = Math.max(beatPulse, 0.45);
+        }
+        backingIndex++;
+    }
+
+    // Verifica notas que passaram sem serem tocadas (Miss)
+    const MISS_THRESHOLD = 0.175;
+    const m = getFretboardMetrics();
+    for (let i = 0; i < songData.chart.length; i++) {
+        const note = songData.chart[i];
+        if (!note.hit && !note.missed && (songTime - note.time) > MISS_THRESHOLD) {
+            note.missed = true;
+            const pos = projectNote(note.lane, 1.05, m);
+            handleMiss(note.lane, pos.x, pos.y, 'PERDEU!');
+            updateHUD();
+        }
+    }
+
+    // Fim da música
+    if (songTime >= songData.totalDuration) {
+        endGame(false);
+    }
+}
+
+function render() {
+    const m = getFretboardMetrics();
+    ctx.save();
+
+    // Tremor de tela leve nos impactos/erros
+    if (screenShake > 0.2) {
+        const sx = (Math.random() - 0.5) * screenShake;
+        const sy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(sx, sy);
+    }
+
+    // 1. FUNDO DINÂMICO DE SHOW ARCADE NEON
+    const bgGrad = ctx.createRadialGradient(
+        m.centerX, m.h * 0.25, 20,
+        m.centerX, m.h * 0.5, Math.max(m.w, m.h) * 0.85
+    );
+    if (isStarPowerActive) {
+        bgGrad.addColorStop(0, `rgba(0, 180, 255, ${0.28 + beatPulse * 0.2})`);
+        bgGrad.addColorStop(0.5, '#071329');
+        bgGrad.addColorStop(1, '#03060f');
+    } else {
+        bgGrad.addColorStop(0, `rgba(147, 51, 234, ${0.22 + beatPulse * 0.22})`);
+        bgGrad.addColorStop(0.5, '#0d091f');
+        bgGrad.addColorStop(1, '#05050a');
+    }
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, m.w, m.h);
+
+    // Feixes de holofotes no palco pulsando com o BPM
+    ctx.save();
+    ctx.globalAlpha = 0.08 + beatPulse * 0.12;
+    const beamColor = isStarPowerActive ? '#00f3ff' : '#ec4899';
+    ctx.fillStyle = beamColor;
+    ctx.beginPath();
+    ctx.moveTo(m.w * 0.15, 0);
+    ctx.lineTo(m.w * 0.45, m.h);
+    ctx.lineTo(m.w * 0.05, m.h);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(m.w * 0.85, 0);
+    ctx.lineTo(m.w * 0.95, m.h);
+    ctx.lineTo(m.w * 0.55, m.h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 2. ESTEIRA EM PERSPECTIVA 3D (BRAÇO DA GUITARRA)
+    const neckGrad = ctx.createLinearGradient(0, m.topY, 0, m.neckEndY);
+    neckGrad.addColorStop(0, 'rgba(15, 23, 42, 0.45)');
+    neckGrad.addColorStop(0.3, 'rgba(15, 23, 42, 0.92)');
+    neckGrad.addColorStop(1, 'rgba(9, 13, 26, 0.98)');
+
+    ctx.beginPath();
+    ctx.moveTo(m.topLeft, m.topY);
+    ctx.lineTo(m.topRight, m.topY);
+    ctx.lineTo(m.bottomRight + 16, m.neckEndY);
+    ctx.lineTo(m.bottomLeft - 16, m.neckEndY);
+    ctx.closePath();
+    ctx.fillStyle = neckGrad;
+    ctx.fill();
+
+    // Bordas laterais neon do braço
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = isStarPowerActive ? '#00f3ff' : '#a855f7';
+    ctx.shadowColor = isStarPowerActive ? '#00f3ff' : '#a855f7';
+    ctx.shadowBlur = 14 + beatPulse * 10;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // 3. TRASTES (LINHAS HORIZONTAIS EM MOVIMENTO)
+    if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+        const beatDur = 60 / currentSong.bpm;
+        const travel = currentSong.travelTime;
+        const firstBeat = Math.floor((songTime - 0.2) / beatDur) * beatDur;
+
+        for (let t = firstBeat; t < songTime + travel; t += beatDur) {
+            const prog = 1 - (t - songTime) / travel;
+            if (prog >= 0 && prog <= 1.12) {
+                const leftP = projectNote(0, prog, m);
+                const rightP = projectNote(4, prog, m);
+                const y = leftP.y;
+                const wHalf = (rightP.x - leftP.x) / 2 + leftP.laneWidth * 0.5;
+
+                ctx.beginPath();
+                ctx.moveTo(m.centerX - wHalf, y);
+                ctx.lineTo(m.centerX + wHalf, y);
+                ctx.strokeStyle = `rgba(148, 163, 184, ${0.12 + prog * 0.22})`;
+                ctx.lineWidth = 1 + prog * 1.5;
+                ctx.stroke();
+            }
+        }
+    }
+
+    // 4. DIVISÓRIAS E BRILHO DAS 5 PISTAS
+    for (let i = 0; i <= 5; i++) {
+        const topX = m.topLeft + (m.topWidth / 5) * i;
+        const botX = m.bottomLeft + (m.bottomWidth / 5) * i;
+
+        ctx.beginPath();
+        ctx.moveTo(topX, m.topY);
+        ctx.lineTo(botX, m.neckEndY);
+        ctx.strokeStyle = (i === 0 || i === 5)
+            ? (isStarPowerActive ? 'rgba(0,243,255,0.7)' : 'rgba(168,85,247,0.7)')
+            : 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = (i === 0 || i === 5) ? 2.5 : 1.2;
+        ctx.stroke();
+    }
+
+    // Feixe de luz quando o jogador aperta uma pista
+    for (let i = 0; i < 5; i++) {
+        if (laneFlash[i] > 0.02 || pressedLanes[i]) {
+            const alpha = pressedLanes[i] ? 0.28 : laneFlash[i] * 0.25;
+            const topL = m.topLeft + (m.topWidth / 5) * i;
+            const topR = m.topLeft + (m.topWidth / 5) * (i + 1);
+            const botL = m.bottomLeft + (m.bottomWidth / 5) * i;
+            const botR = m.bottomLeft + (m.bottomWidth / 5) * (i + 1);
+
+            const beamG = ctx.createLinearGradient(0, m.bottomY, 0, m.topY);
+            beamG.addColorStop(0, isStarPowerActive ? `rgba(0, 243, 255, ${alpha})` : hexToRgba(LANES[i].color, alpha));
+            beamG.addColorStop(1, 'rgba(0,0,0,0)');
+
+            ctx.beginPath();
+            ctx.moveTo(topL, m.topY);
+            ctx.lineTo(topR, m.topY);
+            ctx.lineTo(botR, m.bottomY);
+            ctx.lineTo(botL, m.bottomY);
+            ctx.closePath();
+            ctx.fillStyle = beamG;
+            ctx.fill();
+        }
+    }
+
+    // 5. RECEPTORES (BOTÕES NA BASE DA ESTEIRA)
+    for (let i = 0; i < 5; i++) {
+        const lane = LANES[i];
+        const pos = projectNote(i, 1.0, m);
+        const radius = Math.min(pos.laneWidth * 0.38, 34);
+        const isPressed = pressedLanes[i] || laneFlash[i] > 0.3;
+
+        ctx.save();
+        ctx.translate(pos.x, pos.y);
+        if (isPressed) ctx.scale(0.92, 0.92);
+
+        // Anel externo
+        ctx.beginPath();
+        ctx.ellipse(0, 0, radius, radius * 0.68, 0, 0, Math.PI * 2);
+        ctx.fillStyle = isPressed ? lane.color : lane.dark;
+        ctx.fill();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = isStarPowerActive ? '#00f3ff' : lane.glow;
+        if (isPressed) {
+            ctx.shadowColor = isStarPowerActive ? '#00f3ff' : lane.glow;
+            ctx.shadowBlur = 20;
+        }
+        ctx.stroke();
+
+        // Centro metálico
+        ctx.beginPath();
+        ctx.ellipse(0, 0, radius * 0.55, radius * 0.36, 0, 0, Math.PI * 2);
+        ctx.fillStyle = isPressed ? '#ffffff' : 'rgba(15, 23, 42, 0.85)';
+        ctx.fill();
+
+        // Etiqueta da tecla abaixo do botão
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.font = 'bold 12px Rajdhani, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(lane.keyLabel, 0, radius * 0.68 + 18);
+
+        ctx.restore();
+    }
+
+    // 6. NOTAS DESCENDO PELA ESTEIRA
+    if (songData && (gameState === 'PLAYING' || gameState === 'PAUSED')) {
+        const travel = currentSong.travelTime;
+        // Desenha de trás para frente (notas mais distantes primeiro)
+        for (let i = songData.chart.length - 1; i >= 0; i--) {
+            const note = songData.chart[i];
+            if (note.hit) continue;
+
+            const timeUntilHit = note.time - songTime;
+            if (timeUntilHit > travel || timeUntilHit < -0.22) continue;
+
+            const progress = 1 - (timeUntilHit / travel);
+            const pos = projectNote(note.lane, progress, m);
+            const lane = LANES[note.lane];
+            const radius = Math.min(pos.laneWidth * 0.36, 32) * pos.scale;
+
+            ctx.save();
+            ctx.translate(pos.x, pos.y);
+            if (note.missed) ctx.globalAlpha = 0.35;
+
+            const mainColor = isStarPowerActive ? '#00f3ff' : lane.color;
+            const glowColor = isStarPowerActive ? '#ffffff' : lane.glow;
+
+            // Brilho da nota
+            ctx.shadowColor = glowColor;
+            ctx.shadowBlur = note.star ? 18 : 10;
+
+            // Base 3D da nota (espessura)
+            ctx.beginPath();
+            ctx.ellipse(0, 4 * pos.scale, radius, radius * 0.65, 0, 0, Math.PI * 2);
+            ctx.fillStyle = '#0f172a';
+            ctx.fill();
+
+            // Corpo colorido da nota (formato estrela se for nota de Star Power)
+            if (note.star) {
+                drawStarShape(ctx, 0, 0, 5, radius * 1.15, radius * 0.55);
+                ctx.fillStyle = mainColor;
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+            } else {
+                ctx.beginPath();
+                ctx.ellipse(0, 0, radius, radius * 0.65, 0, 0, Math.PI * 2);
+                ctx.fillStyle = mainColor;
+                ctx.fill();
+                ctx.lineWidth = 2.5 * pos.scale;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+
+                // Núcleo brilhante
+                ctx.beginPath();
+                ctx.ellipse(0, -1 * pos.scale, radius * 0.48, radius * 0.3, 0, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255,255,255,0.85)';
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+    }
+
+    // 7. PARTÍCULAS E FAÍSCAS
+    particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    // 8. TEXTOS DE FEEDBACK ("PERFEITO!", "BOM!", "ERROU!")
+    floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.alpha);
+        ctx.font = '900 22px "Black Ops One", Rajdhani, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = ft.color;
+        ctx.shadowColor = '#000000';
+        ctx.shadowBlur = 8;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    });
+
+    ctx.restore();
+}
+
+// --- UTILITÁRIOS DE DESENHO ---
+function drawStarShape(ctx, cx, cy, spikes, outerRadius, innerRadius) {
+    let rot = (Math.PI / 2) * 3;
+    let x = cx;
+    let y = cy;
+    const step = Math.PI / spikes;
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - outerRadius * 0.72);
+    for (let i = 0; i < spikes; i++) {
+        x = cx + Math.cos(rot) * outerRadius;
+        y = cy + Math.sin(rot) * outerRadius * 0.72;
+        ctx.lineTo(x, y);
+        rot += step;
+
+        x = cx + Math.cos(rot) * innerRadius;
+        y = cy + Math.sin(rot) * innerRadius * 0.72;
+        ctx.lineTo(x, y);
+        rot += step;
+    }
+    ctx.lineTo(cx, cy - outerRadius * 0.72);
+    ctx.closePath();
+}
+
+function hexToRgba(hex, alpha) {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+// --- INICIALIZAÇÃO AO CARREGAR A PÁGINA ---
+window.onload = function () {
+    resizeCanvas();
+    renderSongSelection();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
+```
